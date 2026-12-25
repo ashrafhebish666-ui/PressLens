@@ -1,6 +1,6 @@
 # PressLens · News Categorization Model
 
-**[Open in Streamlit](https://presslens-ashraf.streamlit.app/)** · ui/PressLens/raw/refs/heads/main/PressLens.html) · [Explore the executed notebook](PressLens.ipynb)
+**[Open in Streamlit](https://presslens-ashraf.streamlit.app/)** · · [Explore the executed notebook](PressLens.ipynb)
 
 PressLens reads an English headline and lead paragraph, suggests a news desk, and highlights the words that tipped the decision. It covers **World**, **Sports**, **Business** and **Sci/Tech**.
 
