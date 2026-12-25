@@ -1,57 +1,74 @@
-# PressLens | News Categorization Model
+# PressLens · News Categorization Model
 
-Route AI/ML · Final project 3.11 · Ashraf Mohamed Hebish
+**[Open in Streamlit](https://presslens-ashraf.streamlit.app/)** · [Download the offline demo](https://github.com/ashrafhebish666-ui/PressLens/raw/refs/heads/main/PressLens.html) · [Explore the executed notebook](PressLens.ipynb)
 
-A Streamlit editorial assistant that assigns English headlines and leads to World, Sports, Business or Sci/Tech. Compare the first two desks, inspect individual words and route up to 200 stories from a CSV. The app runs offline after dependency installation.
+PressLens reads an English headline and lead paragraph, suggests a news desk, and highlights the words that tipped the decision. It covers **World**, **Sports**, **Business** and **Sci/Tech**.
 
-## Run locally
+| Test accuracy | Macro F1 | Correct predictions | Model |
+|---:|---:|---:|---|
+| 91.74% | 91.73% | 6,972 of 7,600 | TF-IDF + Linear SVM |
 
-Use Python 3.12 from this directory. The trained pipeline is included. Only load trusted model files.
+![PressLens offline demo showing a software earnings story classified as Business, narrowly ahead of Sci/Tech](PressLens-preview.jpg)
+
+### Why did Business win?
+
+Select **Mixed** to try the story pictured above. The words *profits* and *quarterly* favor Business. The words *software* and *computing* favor Sci/Tech. After adding every word contribution and the intercept difference, Business wins by just **0.027**. Remove “quarterly profits” to see how the decision changes.
+
+The gap measures the difference between two SVM scores. It has no percentage interpretation. A narrow gap is a good reason for an editor to review the story.
+
+## Try it
+
+- **One story** — Paste a headline and short lead into Story desk. Include at least three distinct words in the model vocabulary.
+- **Up to 200 stories** — Open Batch review in Streamlit. Upload a UTF-8 CSV with a `text` column, up to 2 MB. Download the predicted desk, second choice and score gap for each row.
+- **Offline** — If Streamlit is still loading, download [PressLens.html](PressLens.html) and open it in a browser. This single-story demo includes the trained weights and runs locally. It matched the Python predictions on all 7,600 test stories, though HTML entity handling can differ on new text.
+
+## Run the Streamlit app locally
+
+Clone the repository and create a virtual environment with Python 3.12.
 
 ```bash
+git clone https://github.com/ashrafhebish666-ui/PressLens.git
+cd PressLens
 python -m venv .venv
-# Windows PowerShell
-.venv\Scripts\Activate.ps1
-# macOS or Linux users run source .venv/bin/activate instead
+```
+
+Activate the environment using `.venv\Scripts\Activate.ps1` in Windows PowerShell or `source .venv/bin/activate` on macOS and Linux. Then run these commands from the project root.
+
+```bash
 python -m pip install -r requirements.txt
 python -m unittest -v
 python -m streamlit run app.py
 ```
 
-Open [localhost:8501](http://localhost:8501). Select **Mixed** and compare the contributions of “profits” and “software”. In Batch review, download the sample CSV, upload it and export the decisions. Each row is identified by its position, starting at 1. Inputs shorter than three known distinct terms require review.
+Open [localhost:8501](http://localhost:8501). The app loads the [trained pipeline](model/presslens.pkl) and needs no API keys or training data. Only load model files from trusted sources.
 
-An optional [standalone demo](PressLens.html) opens locally after download. Run `python build_demo.py` to regenerate it from the supplied linear model. It handles common HTML escapes and matched Python's predicted labels on the 7,600 test cases. Python remains the reference implementation.
+## Training and evaluation
 
-## Data and reproduction
+The [AG News dataset](https://github.com/mhjabreel/CharCnn_Keras/tree/master/data/ag_news_csv) contains 120,000 training stories and 7,600 test stories. The four test classes have 1,900 stories each.
 
-[AG News CSV files and documentation](https://github.com/mhjabreel/CharCnn_Keras/tree/master/data/ag_news_csv) · Zhang, Zhao and LeCun, *Character-level Convolutional Networks for Text Classification* (2015), using the AG corpus collected by Antonio Gulli. Use for academic study. Article rights remain with their respective owners. Raw articles are excluded from the repository.
+1. Join the title and description. [Normalize the text](model/preprocess.py), remove empty or conflicting training examples and keep one copy of each remaining story. This leaves **119,094** training records.
+2. Compare a majority baseline, Multinomial Naive Bayes and Linear SVM on a balanced sample of 20,000 training stories. Fit TF-IDF independently inside each fold of three-fold stratified cross-validation.
+3. Select the highest mean macro F1 and refit on all eligible training records. Linear SVM with C = 0.5 scored **89.28%** in validation, only 0.09 percentage points ahead of the best Naive Bayes model.
+
+### Where the model struggles
+
+Business and Sci/Tech accounted for **272 of 628 errors** through swaps between those two desks. The software earnings example shows why a single label can be hard to assign.
+
+![Confusion matrix for the official AG News test split](reports/confusion.png)
+
+The 95% bootstrap interval for accuracy was **91.08–92.33%**. Excluding 81 exact normalized matches with training stories gave **91.78%** accuracy. Near-duplicates may remain. The historical English benchmark does not establish performance on current headlines or other languages. The classifier assigns one of four labels even to unrelated stories.
+
+[Dataset profile](reports/profile.png) · [Validation results](reports/validation.csv) · [Per-class metrics](reports/metrics.json) · [Prediction code](model/predict.py)
+
+## Reproduce the experiments
 
 ```bash
 python -m pip install -r notebook-requirements.txt
 python -m jupyter lab PressLens.ipynb
 ```
 
-Run all cells in order from the repository root. The notebook retrieves missing CSVs into data/ over the internet and checks their hashes. Rerunning replaces the model and reports. Restart Streamlit after retraining. The supplied explanation code uses the winning linear SVM and must be adapted if a different model family wins.
+Run the cells in order from the repository root. The notebook downloads missing CSVs and checks them against [the recorded hashes](data/checksums.txt). Rerunning it replaces the trained model and reports. Restart Streamlit after retraining. If the selected model is still a linear SVM, run `python build_demo.py` to refresh the offline demo. A different model family would require changes to the explanation and export code.
 
-## Results
+**Data credit** — Zhang, Zhao and LeCun, *Character-level Convolutional Networks for Text Classification* (2015), using the AG corpus collected by Antonio Gulli. Raw news articles are excluded from the repository.
 
-| Measure | Value |
-|---|---:|
-| Source training rows | 120,000 |
-| After cleaning and deduplication | 119,094 |
-| Official test accuracy | 91.74% |
-| Macro F1 | 91.73% |
-| Bootstrap 95% accuracy interval | 91.08–92.33% |
-| Accuracy excluding exact train matches | 91.78% |
-
-Three-fold validation on 20,000 balanced training records selected TF-IDF + LinearSVC (C = 0.5). See [validation](reports/validation.csv) and [class metrics](reports/metrics.json). The top-two gap equals the intercept difference plus all word contributions. A word contributes its TF-IDF value times the difference in class coefficients. A small gap indicates competition between labels. Scores are uncalibrated.
-
-![Test confusion matrix](reports/confusion.png)
-
-Business and Sci/Tech swapped 272 times. Historical English articles may poorly represent current stories. The model cannot verify facts or detect unrelated topics. Review ambiguous decisions manually.
-
-## Deployment
-
-For Streamlit Community Cloud, connect the public GitHub repository, select app.py and Python 3.12, then add the resulting public URL to this README. No API keys required.
-
-[Contributions](CONTRIBUTIONS.md) · [Executed notebook](PressLens.ipynb)
+**Ashraf Mohamed Hebish** · Route AI/ML final project 3.11 · [Contributions](CONTRIBUTIONS.md)
