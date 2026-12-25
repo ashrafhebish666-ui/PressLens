@@ -1,0 +1,44 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>PressLens | Story desk</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f6f1;color:#14343a;font:16px/1.55 system-ui;margin:0 auto;padding:4vw;max-width:1150px}
+header{border-top:5px solid;border-bottom:1px solid #9eb4b1;padding:12px 0}header,small,footer{font: bold 12px monospace;letter-spacing:1.3px;color:#12685b}
+h1,h2{font: bold 62px Georgia;letter-spacing:-2px;margin:25px 0 0}h2{font-size:44px;margin:10px 0}
+span{color:#087866}main{display:grid;grid-template-columns:1.2fr 1fr;gap:22px;margin:28px 0}
+article,aside{padding:26px;border-radius:18px;background:white;border:1px solid #dde5e1}aside{background:#10363c;color:white}
+aside small{color:#9ee4d3}button,b{background:#e8f3ed;color:#155349;border:none;padding:8px 11px;border-radius:8px;margin:3px;font:600 14px system-ui;display:inline-block}
+button{cursor:pointer}button:hover,button:focus{background:#006858;color:white}
+textarea{width:100%;font:17px/1.6 Georgia;color:inherit;resize:vertical;border:1px solid #afc1be;border-radius:9px;padding:14px;margin:16px 0;min-height:180px}p{margin:9px 0 16px}
+hr{border:0;border-top:1px solid #487073;margin:20px 0}footer{line-height:1.9}
+@media(max-width:790px){main{grid-template-columns:1fr}article,aside{padding:18px}h1{font-size:48px}}
+</style>
+<header>NEWSROOM &nbsp; / &nbsp; STORY DESK <span style="float:right">EN · 04</span></header>
+<h1>Press<span>Lens</span></h1><p>Which desk should cover this story? Try an example or paste an English headline and lead.</p>
+<main><article><div id="samples"></div><textarea aria-label="English news story" maxlength="12000" id="entry"></textarea><small id="count"></small><p>Short news stories work best. Text stays in this browser.</p></article>
+<aside aria-live="polite" id="answer"></aside></main>
+<footer>ASHRAF MOHAMED HEBISH &nbsp; / &nbsp; ROUTE AI/ML &nbsp; / &nbsp; AG NEWS</footer>
+<p>Linear SVM · Python test accuracy 91.74% across 7,600 stories. Scores are margins, not probabilities. Unrelated text may still receive a category. This local demo approximates HTML entity cleaning.</p>
+<script>
+const model=MODEL_DATA;
+function predict(raw){
+ let counts=new Map();
+ let tokens=raw.replaceAll('&lt;','<').replaceAll('&gt;','>').toLowerCase().replace(/https?:\/\/\S+|<[^>]*>|#\d+;|\b(?:reuters|ap|afp|quot)\b/g,' ').match(/[a-z]+(?:'[a-z]+)?/g)||[];
+ for(let w of tokens.join(' ').match(/[a-z]{2,}/g)||[])if(Object.hasOwn(model.words,w))counts.set(w,(counts.get(w)||0)+1);
+ if(counts.size<3)return null;
+ let x=Array.from(counts,([w,n])=>[w,(1+Math.log(n))*model.words[w][0]]);
+ let norm=Math.sqrt(x.reduce((a,[w,v])=>a+v*v,0));
+ let scores=model.bias.map((b,i)=>x.reduce((s,[w,v])=>s+v/norm*model.words[w][i+1],b));
+ let [i,j]=[0,1,2,3].sort((a,b)=>scores[b]-scores[a]);
+ let terms=x.map(([w,v])=>[w,v/norm*(model.words[w][i+1]-model.words[w][j+1])]).sort((a,b)=>b[1]-a[1]);
+ return {topic:model.labels[i],second:model.labels[j],gap:scores[i]-scores[j],terms};
+}
+const el=id=>document.getElementById(id),input=el('entry');
+function show(){
+ let r=predict(input.value);
+ el('count').textContent=(input.value.match(/\S+/g)||[]).length+' WORDS · LIVE PREVIEW';
+ if(!r){el('answer').textContent='Add at least three distinct recognized English terms.';return}
+ function badges(list){return list.slice(0,5).map(([w,v])=>'<b>'+w+' '+(v>0?'+':'')+v.toFixed(3)+'</b>').join('')||'None'}
+ el('answer').innerHTML='<small>SUGGESTED DESK</small><h2>'+r.topic+'</h2>Runner-up · '+r.second+' &nbsp; / &nbsp; Gap '+r.gap.toFixed(3)+'<hr><small>FAVORING '+r.topic.toUpperCase()+'</small><p>'+badges(r.terms.filter(t=>t[1]>0))+'</p><small>FAVORING '+r.second.toUpperCase()+'</small><p>'+badges(r.terms.filter(t=>t[1]<0).reverse())+'</p>';
+}
+for(let [name,text] of Object.entries({...model.examples,Clear:''})){let b=document.createElement('button');b.textContent=name;b.onclick=()=>{input.value=text;show()};el('samples').append(b)}
+input.oninput=show;input.value=model.examples.Mixed;show()
+</script></html>
